@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CacheKeys;
 use Database\Factories\PriceTierFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -26,6 +27,12 @@ class PriceTier extends Model
             'max_qty' => 'integer',
             'unit_price' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(static fn () => CacheKeys::forgetProducts());
+        static::deleted(static fn () => CacheKeys::forgetProducts());
     }
 
     public function product(): BelongsTo

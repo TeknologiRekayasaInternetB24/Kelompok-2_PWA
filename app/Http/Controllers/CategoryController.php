@@ -5,7 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CatalogFilterRequest;
 use App\Models\Category;
 use App\Models\Product;
-use Illuminate\Database\Eloquent\Builder;
+use App\Support\StorefrontCache;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\View\View;
 
 class CategoryController extends Controller
@@ -21,8 +22,6 @@ class CategoryController extends Controller
             abort(404);
         }
 
-        $category->load(['subcategories' => fn ($query) => $query->active()]);
-
         return $this->renderListing($request, $category);
     }
 
@@ -31,53 +30,69 @@ class CategoryController extends Controller
         $filters = $request->validated();
         $sort = $filters['sort'] ?? 'terkait';
 
-        $categories = Category::active()
-            ->with(['subcategories' => fn ($query) => $query->active()])
-            ->get();
+        $categories = StorefrontCache::navCategories();
 
-        $query = Product::active()
-            ->with(['category', 'subcategory', 'priceTiers']);
+        if ($category !== null) {
+            $category->setRelation(
+                'subcategories',
+                $categories->firstWhere('id', $category->id)?->subcategories ?? $category->subcategories()->active()->get(),
+            );
+        }
 
-        if ($category) {
-            $query->where('category_id', $category->id);
+        $items = StorefrontCache::catalogProducts();
+
+        if ($category !== null) {
+            $items = $items->where('category_id', $category->id);
         }
 
         if (! empty($filters['sub'])) {
             $subSlug = $filters['sub'];
-            $query->whereHas('subcategory', fn (Builder $subQuery) => $subQuery->where('slug', $subSlug));
+            $items = $items->filter(fn (Product $product): bool => $product->subcategory?->slug === $subSlug);
         }
 
         if (! empty($filters['type'])) {
-            $query->where('pricing_type', $filters['type']);
+            $items = $items->where('pricing_type', $filters['type']);
         }
 
         if (isset($filters['min_price'])) {
-            $query->where('base_price', '>=', (int) $filters['min_price']);
+            $minPrice = (int) $filters['min_price'];
+            $items = $items->filter(fn (Product $product): bool => $product->base_price >= $minPrice);
         }
 
         if (isset($filters['max_price'])) {
-            $query->where('base_price', '<=', (int) $filters['max_price']);
+            $maxPrice = (int) $filters['max_price'];
+            $items = $items->filter(fn (Product $product): bool => $product->base_price <= $maxPrice);
         }
 
-        if (! empty($filters['q'])) {
-            $search = '%'.trim((string) $filters['q']).'%';
-            $query->where(function (Builder $searchQuery) use ($search): void {
-                $searchQuery
-                    ->where('name', 'like', $search)
-                    ->orWhere('short_description', 'like', $search)
-                    ->orWhere('sku', 'like', $search);
+        $search = trim((string) ($filters['q'] ?? ''));
+        if ($search !== '') {
+            $items = $items->filter(static function (Product $product) use ($search): bool {
+                return mb_stripos((string) $product->name, $search) !== false
+                    || mb_stripos((string) $product->short_description, $search) !== false
+                    || mb_stripos((string) $product->sku, $search) !== false;
             });
         }
 
-        match ($sort) {
-            'terbaru' => $query->latest('id'),
-            'terlaris' => $query->orderByDesc('sold_count'),
-            'harga_asc' => $query->orderBy('base_price'),
-            'harga_desc' => $query->orderByDesc('base_price'),
-            default => $query->orderByDesc('is_featured')->orderBy('sort_order'),
+        $sorted = match ($sort) {
+            'terbaru' => $items->sortBy([['id', 'desc']]),
+            'terlaris' => $items->sortBy([['sold_count', 'desc'], ['id', 'asc']]),
+            'harga_asc' => $items->sortBy([['base_price', 'asc'], ['id', 'asc']]),
+            'harga_desc' => $items->sortBy([['base_price', 'desc'], ['id', 'asc']]),
+            default => $items->sortBy([['is_featured', 'desc'], ['sort_order', 'asc'], ['id', 'asc']]),
         };
 
-        $products = $query->paginate(12)->withQueryString();
+        $perPage = 12;
+        $page = LengthAwarePaginator::resolveCurrentPage('page');
+        $products = (new LengthAwarePaginator(
+            $sorted->forPage($page, $perPage)->values(),
+            $sorted->count(),
+            $perPage,
+            $page,
+            [
+                'path' => LengthAwarePaginator::resolveCurrentPath(),
+                'pageName' => 'page',
+            ],
+        ))->withQueryString();
 
         $activeSubcategory = null;
         if (! empty($filters['sub']) && $category) {
