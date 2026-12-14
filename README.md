@@ -117,6 +117,26 @@ php artisan queue:work
 
 Email verifikasi dan reset kata sandi dikirim langsung, tidak lewat queue.
 
+### Cache
+
+Data publik yang jarang berubah disimpan di cache dengan batas waktu (TTL) agar halaman lebih ringan tanpa mengganggu data transaksi:
+
+- Kategori menu navigasi (`navCategories`) dan pengaturan toko (`siteSettings`): 1 jam.
+- Daftar produk aktif di beranda dan halaman katalog: 10 menit.
+- Angka ringkasan di dashboard admin (pesanan hari ini, pendapatan hari ini, dan omzet bulan ini): 5 menit.
+
+Penghapusan otomatis:
+
+- Saat admin menambah, mengubah, atau menghapus kategori, subkategori, produk, varian, harga bertingkat, opsi finishing, atau pengaturan toko, key cache yang terkait langsung dihapus lewat model event (`saved` dan `deleted`).
+- Cache ringkasan dashboard admin langsung dihapus setiap ada pembayaran masuk (tunai maupun online), atau kedaluwarsa sendiri setelah 5 menit.
+- Keranjang belanja, pesanan, pembayaran, antrean kerja, laporan per periode, dan halaman akun pelanggan tidak pernah disimpan di cache.
+
+Untuk menghapus seluruh isi cache secara manual dari terminal:
+
+```bash
+php artisan cache:clear
+```
+
 ## Konfigurasi `.env`
 
 ```dotenv
