@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CacheKeys;
 use Database\Factories\CategoryFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -28,6 +29,12 @@ class Category extends Model
             'sort_order' => 'integer',
             'is_active' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(static fn () => CacheKeys::forgetCategories());
+        static::deleted(static fn () => CacheKeys::forgetCategories());
     }
 
     public function scopeActive(Builder $query): Builder

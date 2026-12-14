@@ -3,9 +3,8 @@
 namespace App\Providers;
 
 use App\Models\Branch;
-use App\Models\Category;
-use App\Models\Setting;
 use App\Services\CartService;
+use App\Support\StorefrontCache;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -36,14 +35,14 @@ class AppServiceProvider extends ServiceProvider
         });
 
         View::composer(['layouts.storefront', 'layouts.guest', 'storefront.*'], function (BladeView $view): void {
-            $shared = once(static function (): array {
+            $request = request();
+
+            $shared = once(static function () use ($request): array {
                 return [
-                    'navCategories' => Category::active()
-                        ->with(['subcategories' => fn ($query) => $query->active()])
-                        ->get(),
-                    'siteSettings' => Setting::pluck('value', 'key'),
+                    'navCategories' => StorefrontCache::navCategories(),
+                    'siteSettings' => StorefrontCache::siteSettings(),
                     'branches' => Branch::active()->get(),
-                    'cartCount' => app(CartService::class)->itemCount(auth()->user()),
+                    'cartCount' => app(CartService::class)->itemCount($request->user()),
                 ];
             });
 
