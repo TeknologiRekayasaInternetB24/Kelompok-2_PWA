@@ -49,6 +49,8 @@ class CashAndDownPaymentTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->admin = User::where('email', 'owner@tokoanda.com')->firstOrFail();
+        // Admin wajib 2FA, jadi admin hasil seeder diberi 2FA aktif supaya bisa membuka /admin.
+        $this->admin->forceFill(['two_factor_secret' => 'JBSWY3DPEHPK3PXP', 'two_factor_confirmed_at' => now()])->save();
         $this->customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
 
         $this->travelTo(Carbon::create(2026, 12, 10, 9, 0, 0, 'Asia/Jakarta'));

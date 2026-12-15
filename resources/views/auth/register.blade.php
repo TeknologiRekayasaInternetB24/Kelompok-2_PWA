@@ -60,6 +60,7 @@
                     x-bind:aria-pressed="show.toString()"
                 ><span x-text="show ? 'Tutup' : 'Lihat'">Lihat</span><span class="sr-only"> kata sandi</span></button>
             </div>
+            <x-password-hint />
             <x-input-error :messages="$errors->get('password')" class="mt-1.5" />
         </div>
 

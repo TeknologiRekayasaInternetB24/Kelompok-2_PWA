@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\TwoFactorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -18,8 +19,8 @@ class AdminRoleAndAuthTest extends TestCase
             $response = $this->post('/register', [
                 'name' => 'Attacker',
                 'email' => $email,
-                'password' => 'password',
-                'password_confirmation' => 'password',
+                'password' => 'password123',
+                'password_confirmation' => 'password123',
             ]);
 
             $response->assertSessionHasErrors('email');
@@ -33,8 +34,8 @@ class AdminRoleAndAuthTest extends TestCase
             'name' => 'Customer Biasa',
             'email' => 'customer.baru@gmail.com',
             'role' => User::ROLE_ADMIN,
-            'password' => 'password',
-            'password_confirmation' => 'password',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
         ]);
 
         $response->assertRedirect(route('home', absolute: false));
@@ -63,11 +64,19 @@ class AdminRoleAndAuthTest extends TestCase
         $admin = User::factory()->admin()->create();
         $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
 
+        // Admin sudah punya 2FA: setelah kata sandi benar, diminta kode dulu (belum login).
         $adminResponse = $this->post('/login', [
             'email' => $admin->email,
             'password' => 'password',
         ]);
-        $adminResponse->assertRedirect(route('admin.dashboard', absolute: false));
+        $adminResponse->assertRedirect(route('two-factor.challenge'));
+        $this->assertGuest();
+
+        $secret = (string) $admin->two_factor_secret;
+        $this->post(route('two-factor.challenge.store'), [
+            'code' => app(TwoFactorService::class)->currentCode($secret),
+        ])->assertRedirect(route('admin.dashboard', absolute: false));
+        $this->assertAuthenticatedAs($admin);
         $this->post('/logout');
 
         $customerResponse = $this->post('/login', [
