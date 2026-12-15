@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CacheKeys;
 use Database\Factories\FinishingOptionFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -32,6 +33,12 @@ class FinishingOption extends Model
             'sort_order' => 'integer',
             'is_active' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(static fn () => CacheKeys::forgetProducts());
+        static::deleted(static fn () => CacheKeys::forgetProducts());
     }
 
     public function scopeActive(Builder $query): Builder

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CacheKeys;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -27,6 +28,17 @@ class Payment extends Model
             'raw_payload' => 'array',
             'paid_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(static function (self $payment): void {
+            if ($payment->status === Order::PAYMENT_PAID || $payment->wasChanged('status')) {
+                CacheKeys::forgetDashboardSummary();
+            }
+        });
+
+        static::deleted(static fn () => CacheKeys::forgetDashboardSummary());
     }
 
     public function order(): BelongsTo

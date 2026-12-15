@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\CacheKeys;
+use App\Support\StorefrontCache;
 use Illuminate\Database\Eloquent\Model;
 
 class Setting extends Model
@@ -12,9 +14,16 @@ class Setting extends Model
         'group',
     ];
 
+    protected static function booted(): void
+    {
+        static::saved(static fn () => CacheKeys::forgetSiteSettings());
+        static::deleted(static fn () => CacheKeys::forgetSiteSettings());
+    }
+
     public static function getValue(string $key, ?string $default = null): ?string
     {
-        $value = static::query()->where('key', $key)->value('value');
+        $settings = StorefrontCache::siteSettingsArray();
+        $value = $settings[$key] ?? null;
 
         return $value !== null && $value !== '' ? (string) $value : $default;
     }

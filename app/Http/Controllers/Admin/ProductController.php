@@ -187,7 +187,7 @@ class ProductController extends Controller
             ->values();
 
         if ($rows->isEmpty()) {
-            $product->variants()->delete();
+            $product->variants()->get()->each->delete();
 
             return;
         }
@@ -215,7 +215,7 @@ class ProductController extends Controller
             }
         }
 
-        $product->variants()->whereNotIn('id', $keptIds)->delete();
+        $product->variants()->whereNotIn('id', $keptIds)->get()->each->delete();
     }
 
     /**
@@ -223,7 +223,7 @@ class ProductController extends Controller
      */
     private function syncPriceTiers(Product $product, array $tiers): void
     {
-        $product->priceTiers()->delete();
+        $product->priceTiers()->get()->each->delete();
 
         $rows = collect($tiers)
             ->filter(fn (array $t): bool => isset($t['min_qty'], $t['unit_price']) && $t['min_qty'] !== '')
@@ -243,7 +243,7 @@ class ProductController extends Controller
      */
     private function syncFinishingOptions(Product $product, array $options): void
     {
-        $product->finishingOptions()->delete();
+        $product->finishingOptions()->get()->each->delete();
 
         $rows = collect($options)
             ->filter(fn (array $o): bool => trim((string) ($o['name'] ?? '')) !== '')

@@ -8,6 +8,7 @@ use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\User;
+use App\Support\CacheKeys;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
@@ -89,10 +90,13 @@ class OrderPaymentService
 
         $order->save();
 
+        CacheKeys::forgetDashboardSummary();
+
         if ($becamePaid) {
             // Hitung pesanan lunas per produk, dipakai untuk urutan "Sering dipesan".
             $order->items->pluck('product_id')->filter()->unique()
                 ->each(fn (int $productId) => Product::whereKey($productId)->increment('sold_count'));
+            CacheKeys::forgetProducts();
         }
 
         if ($shouldSendReceipt) {
