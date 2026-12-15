@@ -2,17 +2,19 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Http\Controllers\Auth\Concerns\CompletesLogin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Services\CartService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class AuthenticatedSessionController extends Controller
 {
+    use CompletesLogin;
+
     /**
      * Display the login view.
      */
@@ -26,29 +28,21 @@ class AuthenticatedSessionController extends Controller
      */
     public function store(LoginRequest $request, CartService $cartService): RedirectResponse
     {
-        $guestCart = (array) $request->session()->pull(CartService::SESSION_KEY, []);
+        $user = $request->validateCredentials();
+        $remember = $request->boolean('remember');
 
-        $request->authenticate();
+        if ($user->hasTwoFactorEnabled()) {
+            // Belum login: hanya simpan siapa yang menunggu verifikasi kode.
+            $request->session()->put('two_factor', [
+                'user_id' => $user->id,
+                'remember' => $remember,
+                'expires_at' => now()->addMinutes(10)->getTimestamp(),
+            ]);
 
-        $request->session()->regenerate();
-
-        $user = $request->user();
-
-        if ($user?->isAdmin()) {
-            return redirect()->intended(route('admin.dashboard', absolute: false));
+            return redirect()->route('two-factor.challenge');
         }
 
-        if ($user && $guestCart !== []) {
-            $cartService->mergeGuestCart($user, $guestCart);
-        }
-
-        $intended = (string) $request->session()->get('url.intended', '');
-        $intendedPath = (string) (parse_url($intended, PHP_URL_PATH) ?? '');
-        if (Str::startsWith($intendedPath, '/admin')) {
-            $request->session()->forget('url.intended');
-        }
-
-        return redirect()->intended(route('home', absolute: false));
+        return $this->finishLogin($request, $user, $remember, $cartService);
     }
 
     /**
