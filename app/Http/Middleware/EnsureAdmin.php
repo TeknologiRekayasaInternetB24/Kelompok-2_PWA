@@ -25,6 +25,11 @@ class EnsureAdmin
             abort(403, 'Akses khusus administrator.');
         }
 
+        // Admin wajib memakai 2FA sebelum boleh membuka panel admin.
+        if (! $user->hasTwoFactorEnabled()) {
+            return redirect()->route('two-factor.setup');
+        }
+
         return $next($request);
     }
 }
